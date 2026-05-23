@@ -5,7 +5,7 @@ import os
 
 app = Flask(__name__)
 
-# --- Load model and scaler ---
+# Load model dan scaler
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, 'model_knn_jantung.pkl')
 SCALER_PATH = os.path.join(BASE_DIR, 'scaler_jantung.pkl')
@@ -49,7 +49,7 @@ def predict():
         features_scaled = scaler.transform(features_array)
         prediction = model.predict(features_scaled)[0]
 
-        # Try to get probability if model supports it
+        # Coba ambil probabilitas jika model mendukung
         risk_percentage = None
         try:
             proba = model.predict_proba(features_scaled)[0]
