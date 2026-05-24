@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HeartScan AI – Deteksi Dini Risiko Jantung</title>
+  <meta name="description"
+    content="Prediksi risiko penyakit jantung dengan kecerdasan buatan berbasis model KNN. Masukkan data kesehatan Anda untuk mendapatkan analisis risiko." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@300;400;600;700;800;900&display=swap"
+    rel="stylesheet" />
+  <style>
+    /* ── Reset & Base ─────────────────────────────────────────────────── */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0
+    }
+
+    :root {
+      --bg0: #0a1a1a;
+      --bg1: #0d2b2b;
+      --bg2: #1a3a3a;
+      --teal: #2dd4bf;
+      --teal2: #0f9488;
+      --sage: #4ade80;
+      --pink: #fda4af;
+      --glass: rgba(13, 43, 43, .65);
+      --glass-border: rgba(45, 212, 191, .18);
+      --text: #e2f0ef;
+      --text-muted: #8bb8b4;
+      --radius: 16px;
+      --radius-sm: 10px;
+      --shadow: 0 8px 32px rgba(0, 0, 0, .45);
+    }
+
+    html {
+      scroll-behavior: smooth
+    }
+
+    body {
+      font-family: 'Nunito', sans-serif;
+      background: linear-gradient(135deg, var(--bg0) 0%, var(--bg1) 50%, var(--bg2) 100%);
+      min-height: 100vh;
+      color: var(--text);
+      overflow-x: hidden;
+      animation: fadeIn .8s ease;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(12px)
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
+    }
+
+    /* ── Canvas (sakura) ─────────────────────────────────────────────── */
+    #sakura-canvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0
+    }
+
+    /* ── Ink-wash texture overlay ────────────────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='400' height='400' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+      opacity: .5;
+    }
+
+    /* ── Layout wrapper ──────────────────────────────────────────────── */
+    .wrapper {
+      position: relative;
+      z-index: 1;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 2rem 1.25rem 4rem
+    }
+
+    /* ── Header ──────────────────────────────────────────────────────── */
+    header {
+      text-align: center;
+      margin-bottom: 2.5rem;
+      position: relative
+    }
+
+    .header-badge {
+      position: absolute;
+      top: 0;
+      right: 0;
+      background: rgba(45, 212, 191, .12);
+      border: 1px solid var(--teal);
+      color: var(--teal);
+      font-size: .75rem;
+      font-weight: 700;
+      padding: .3rem .75rem;
+      border-radius: 999px;
+      letter-spacing: .05em;
+      box-shadow: 0 0 14px rgba(45, 212, 191, .35);
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: .75rem;
+      margin-bottom: .5rem
+    }
+
+    .logo-icon {
+      font-size: 2.4rem;
+      filter: drop-shadow(0 0 10px var(--pink))
+    }
+
+    .logo h1 {
+      font-size: 2.4rem;
+      font-weight: 900;
+      background: linear-gradient(90deg, var(--teal), var(--sage));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      letter-spacing: -.02em;
+    }
+
+    header p {
+      color: var(--text-muted);
+      font-size: 1rem;
+      font-weight: 600
+    }
+
+    /* ── Glass card ──────────────────────────────────────────────────── */
+    .card {
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      box-shadow: var(--shadow);
+      padding: 2rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .section-title {
+      font-size: 1.1rem;
+      font-weight: 800;
+      color: var(--teal);
+      margin-bottom: 1.25rem;
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+    }
+
+    .section-title::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: linear-gradient(90deg, var(--glass-border), transparent);
+    }
+
+    /* ── Form grid ───────────────────────────────────────────────────── */
+    .form-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 1.1rem
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: .4rem
+    }
+
+    label {
+      font-size: .82rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      letter-spacing: .03em
+    }
+
+    input[type="number"],
+    select {
+      background: rgba(10, 26, 26, .6);
+      border: 1.5px solid var(--glass-border);
+      border-radius: var(--radius-sm);
+      color: var(--text);
+      font-family: 'Nunito', sans-serif;
+      font-size: .92rem;
+      padding: .6rem .9rem;
+      outline: none;
+      transition: border-color .25s, box-shadow .25s;
+      width: 100%;
+    }
+
+    input[type="number"]:focus,
+    select:focus {
+      border-color: var(--teal);
+      box-shadow: 0 0 0 3px rgba(45, 212, 191, .18);
+    }
+
+    select option {
+      background: #0d2b2b;
+      color: var(--text)
+    }
+
+    /* ── BMI result ──────────────────────────────────────────────────── */
+    .bmi-field {
+      grid-column: 1 / -1
+    }
+
+    .bmi-result {
+      font-size: .95rem;
+      font-weight: 800;
+      padding: .75rem 1rem;
+      border-radius: var(--radius-sm);
+      background: rgba(10, 26, 26, .5);
+      border: 1.5px solid var(--glass-border);
+      transition: color .25s, border-color .25s, background .25s;
+    }
+
+    .bmi-result--empty {
+      color: var(--text-muted);
+      font-weight: 600
+    }
+
+    .bmi-result.biru {
+      color: #60a5fa;
+      border-color: rgba(96, 165, 250, .35);
+      background: rgba(96, 165, 250, .08)
+    }
+
+    .bmi-result.hijau {
+      color: #4ade80;
+      border-color: rgba(74, 222, 128, .35);
+      background: rgba(74, 222, 128, .08)
+    }
+
+    .bmi-result.kuning {
+      color: #facc15;
+      border-color: rgba(250, 204, 21, .35);
+      background: rgba(250, 204, 21, .08)
+    }
+
+    .bmi-result.merah {
+      color: #f87171;
+      border-color: rgba(248, 113, 113, .35);
+      background: rgba(248, 113, 113, .08)
+    }
+
+    /* ── Slider ──────────────────────────────────────────────────────── */
+    .slider-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: .4rem
+    }
+
+    .slider-row {
+      display: flex;
+      align-items: center;
+      gap: .75rem
+    }
+
+    input[type="range"] {
+      flex: 1;
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      border-radius: 99px;
+      background: linear-gradient(90deg, var(--teal) var(--pct, 50%), rgba(45, 212, 191, .2) var(--pct, 50%));
+      outline: none;
+      cursor: pointer;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--teal);
+      border: 2px solid var(--bg0);
+      box-shadow: 0 0 8px var(--teal);
+      cursor: pointer;
+    }
+
+    .slider-val {
+      min-width: 2.8rem;
+      text-align: center;
+      font-weight: 800;
+      color: var(--teal);
+      font-size: 1rem;
+    }
+
+    /* ── Submit button ───────────────────────────────────────────────── */
+    .btn-wrap {
+      text-align: center;
+      margin-top: 1.75rem
+    }
+
+    #btn-predict {
+      background: linear-gradient(135deg, var(--teal), var(--teal2));
+      color: #0a1a1a;
+      font-family: 'Nunito', sans-serif;
+      font-weight: 800;
+      font-size: 1.05rem;
+      letter-spacing: .04em;
+      border: none;
+      border-radius: 999px;
+      padding: .85rem 2.8rem;
+      cursor: pointer;
+      box-shadow: 0 4px 20px rgba(45, 212, 191, .4);
+      transition: transform .2s, box-shadow .2s;
+      animation: pulse-btn 2.5s infinite;
+    }
+
+    #btn-predict:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 8px 28px rgba(45, 212, 191, .55)
+    }
+
+    #btn-predict:active {
+      transform: translateY(0)
+    }
+
+    @keyframes pulse-btn {
+
+      0%,
+      100% {
+        box-shadow: 0 4px 20px rgba(45, 212, 191, .4)
+      }
+
+      50% {
+        box-shadow: 0 4px 32px rgba(45, 212, 191, .7)
+      }
+    }
+
+    .spinner {
+      display: none;
+      width: 18px;
+      height: 18px;
+      border: 3px solid rgba(10, 26, 26, .3);
+      border-top-color: #0a1a1a;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: .5rem;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg)
+      }
+    }
+
+    /* ── Result card ─────────────────────────────────────────────────── */
+    #result-section {
+      display: none;
+      animation: slideUp .5s ease
+    }
+
+    @keyframes slideUp {
+      from {
+        opacity: 0;
+        transform: translateY(24px)
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
+    }
+
+    .result-card {
+      border-radius: var(--radius);
+      padding: 2rem;
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      text-align: center;
+    }
+
+    .result-card.low {
+      background: rgba(45, 212, 191, .08);
+      border: 1.5px solid rgba(45, 212, 191, .45);
+      box-shadow: 0 0 40px rgba(45, 212, 191, .18);
+    }
+
+    .result-card.high {
+      background: rgba(253, 164, 175, .08);
+      border: 1.5px solid rgba(253, 164, 175, .45);
+      box-shadow: 0 0 40px rgba(253, 164, 175, .25);
+    }
+
+    .result-label {
+      font-size: 1.5rem;
+      font-weight: 900;
+      margin-bottom: .5rem
+    }
+
+    .result-card.low .result-label {
+      color: var(--teal)
+    }
+
+    .result-card.high .result-label {
+      color: var(--pink)
+    }
+
+    /* ── Circular progress ───────────────────────────────────────────── */
+    .ring-wrap {
+      display: flex;
+      justify-content: center;
+      margin: 1.25rem 0
+    }
+
+    .ring-wrap svg {
+      width: 130px;
+      height: 130px
+    }
+
+    .ring-bg {
+      fill: none;
+      stroke: rgba(255, 255, 255, .07);
+      stroke-width: 10
+    }
+
+    .ring-fg {
+      fill: none;
+      stroke-width: 10;
+      stroke-linecap: round;
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+      transition: stroke-dashoffset 1.2s cubic-bezier(.4, 0, .2, 1), stroke .4s;
+    }
+
+    .ring-pct {
+      font-size: 1.7rem;
+      font-weight: 900;
+      dominant-baseline: middle;
+      text-anchor: middle
+    }
+
+    .ring-sub {
+      font-size: .65rem;
+      dominant-baseline: middle;
+      text-anchor: middle;
+      fill: #8bb8b4
+    }
+
+    /* ── Recommendations ─────────────────────────────────────────────── */
+    .reco-list {
+      text-align: left;
+      margin-top: 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: .6rem
+    }
+
+    .reco-item {
+      background: rgba(255, 255, 255, .04);
+      border: 1px solid rgba(255, 255, 255, .07);
+      border-radius: var(--radius-sm);
+      padding: .65rem 1rem;
+      font-size: .88rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* ── Cara Penggunaan ─────────────────────────────────────────────── */
+    .steps-grid {
+      display: flex;
+      align-items: stretch;
+      gap: 0;
+      position: relative
+    }
+
+    .step-card {
+      flex: 1;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      border-radius: var(--radius-sm);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      padding: 1.25rem 1rem;
+      text-align: center;
+      animation: stepSlideUp .6s ease backwards;
+    }
+
+    .step-card--1 {
+      animation-delay: .1s
+    }
+
+    .step-card--2 {
+      animation-delay: .2s
+    }
+
+    .step-card--3 {
+      animation-delay: .3s
+    }
+
+    @keyframes stepSlideUp {
+      from {
+        opacity: 0;
+        transform: translateY(20px)
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
+    }
+
+    .step-num {
+      display: block;
+      font-size: 1.75rem;
+      font-weight: 900;
+      line-height: 1;
+      margin-bottom: .5rem;
+      background: linear-gradient(135deg, var(--teal), var(--teal2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .step-icon {
+      font-size: 1.5rem;
+      display: block;
+      margin-bottom: .4rem
+    }
+
+    .step-title {
+      font-size: .92rem;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: .5rem
+    }
+
+    .step-desc {
+      font-size: .78rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      line-height: 1.5
+    }
+
+    .step-arrow {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      width: 2rem;
+      color: var(--teal);
+      font-size: 1.25rem;
+      font-weight: 800;
+      opacity: .55;
+      align-self: center
+    }
+
+    /* ── Footer ──────────────────────────────────────────────────────── */
+    footer {
+      text-align: center;
+      color: var(--text-muted);
+      font-size: .8rem;
+      margin-top: 2.5rem;
+      font-weight: 600
+    }
+
+    /* ── Responsive ──────────────────────────────────────────────────── */
+    @media(max-width:540px) {
+      .logo h1 {
+        font-size: 1.8rem
+      }
+
+      .card {
+        padding: 1.25rem
+      }
+
+      .form-grid {
+        grid-template-columns: 1fr
+      }
+
+      .steps-grid {
+        flex-direction: column;
+        gap: 1rem
+      }
+
+      .step-arrow {
+        display: none
+      }
+
+      .step-card {
+        padding: 1.25rem
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <canvas id="sakura-canvas"></canvas>
+
+  <div class="wrapper">
+    <!-- Header -->
+    <header>
+      <span class="header-badge">✨ Model KNN</span>
+      <div class="logo">
+        <span class="logo-icon">💓</span>
+        <h1>HeartScan AI</h1>
+      </div>
+      <p>Deteksi Dini Risiko Jantung dengan Kecerdasan Buatan</p>
+    </header>
+
+    <!-- Cara Penggunaan -->
+    <section class="card" aria-labelledby="cara-penggunaan-title">
+      <div class="section-title" id="cara-penggunaan-title">📖 Cara Penggunaan</div>
+      <div class="steps-grid">
+        <div class="step-card step-card--1">
+          <span class="step-num">1</span>
+          <span class="step-icon">📝</span>
+          <h3 class="step-title">Isi Data Kesehatan</h3>
+          <p class="step-desc">Lengkapi semua field pada form di bawah, mulai dari data fisik, riwayat kesehatan, hingga gaya hidup Anda sehari-hari.</p>
+        </div>
+        <span class="step-arrow" aria-hidden="true">→</span>
+        <div class="step-card step-card--2">
+          <span class="step-num">2</span>
+          <span class="step-icon">🤖</span>
+          <h3 class="step-title">Analisis AI</h3>
+          <p class="step-desc">Sistem akan memproses data Anda menggunakan algoritma K-Nearest Neighbors (KNN) yang telah dilatih dengan ribuan data medis.</p>
+        </div>
+        <span class="step-arrow" aria-hidden="true">→</span>
+        <div class="step-card step-card--3">
+          <span class="step-num">3</span>
+          <span class="step-icon">📊</span>
+          <h3 class="step-title">Lihat Hasil</h3>
+          <p class="step-desc">Dapatkan prediksi risiko penyakit jantung beserta persentase risiko dan rekomendasi kesehatan yang dipersonalisasi.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Form -->
+    <form id="predict-form" novalidate>
+
+      <!-- Section 1: Data Fisik -->
+      <div class="card">
+        <div class="section-title">📊 Data Fisik</div>
+        <div class="form-grid">
+
+          <div class="field">
+            <label for="berat">Berat Badan (kg)</label>
+            <input type="number" id="berat" min="20" max="300" step="0.1" placeholder="Contoh: 60" required />
+          </div>
+
+          <div class="field">
+            <label for="tinggi">Tinggi Badan (cm)</label>
+            <input type="number" id="tinggi" min="100" max="250" step="0.1" placeholder="Contoh: 170" required />
+          </div>
+
+          <div class="field bmi-field">
+            <div id="bmi-result" class="bmi-result bmi-result--empty">
+              Masukkan berat dan tinggi badan untuk melihat BMI.
+            </div>
+            <input type="hidden" name="BMI" id="bmi-hidden" />
+          </div>
+
+          <div class="field slider-wrap">
+            <label for="sleep">Durasi Tidur (jam per hari)</label>
+            <div class="slider-row">
+              <input type="range" id="sleep" name="SleepTime" min="1" max="24" value="7" step="1" />
+              <span class="slider-val" id="sleep-val">7</span>
+            </div>
+          </div>
+
+          <div class="field slider-wrap">
+            <label for="phys-health">Kesehatan Fisik (hari tidak sehat / 30 hari)</label>
+            <div class="slider-row">
+              <input type="range" id="phys-health" name="PhysicalHealth" min="0" max="30" value="0" step="1" />
+              <span class="slider-val" id="phys-val">0</span>
+            </div>
+          </div>
+
+          <div class="field slider-wrap">
+            <label for="ment-health">Kesehatan Mental (hari tidak sehat / 30 hari)</label>
+            <div class="slider-row">
+              <input type="range" id="ment-health" name="MentalHealth" min="0" max="30" value="0" step="1" />
+              <span class="slider-val" id="ment-val">0</span>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Section 2: Riwayat Kesehatan -->
+      <div class="card">
+        <div class="section-title">🏥 Riwayat Kesehatan</div>
+        <div class="form-grid">
+
+          <div class="field">
+            <label for="stroke">Riwayat Stroke?</label>
+            <select id="stroke" name="Stroke">
+              <option value="Tidak">Tidak</option>
+              <option value="Ya">Ya</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="diffwalk">Kesulitan Berjalan?</label>
+            <select id="diffwalk" name="DiffWalking">
+              <option value="Tidak">Tidak</option>
+              <option value="Ya">Ya</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="diabetic">Status Diabetes</label>
+            <select id="diabetic" name="Diabetic">
+              <option value="Tidak">Tidak</option>
+              <option value="Tidak (borderline)">Tidak (borderline)</option>
+              <option value="Ya">Ya</option>
+              <option value="Ya (kehamilan)">Ya (saat kehamilan)</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="asthma">Riwayat Asma?</label>
+            <select id="asthma" name="Asthma">
+              <option value="Tidak">Tidak</option>
+              <option value="Ya">Ya</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="kidney">Penyakit Ginjal?</label>
+            <select id="kidney" name="KidneyDisease">
+              <option value="Tidak">Tidak</option>
+              <option value="Ya">Ya</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="skin">Kanker Kulit?</label>
+            <select id="skin" name="SkinCancer">
+              <option value="Tidak">Tidak</option>
+              <option value="Ya">Ya</option>
+            </select>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Section 3: Profil & Gaya Hidup -->
+      <div class="card">
+        <div class="section-title">👤 Profil &amp; Gaya Hidup</div>
+        <div class="form-grid">
+
+          <div class="field">
+            <label for="sex">Jenis Kelamin</label>
+            <select id="sex" name="Sex">
+              <option value="Laki-laki">Laki-laki</option>
+              <option value="Perempuan">Perempuan</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="age">Kategori Usia</label>
+            <select id="age" name="AgeCategory">
+              <option value="18-24">18–24 tahun</option>
+              <option value="25-29">25–29 tahun</option>
+              <option value="30-34">30–34 tahun</option>
+              <option value="35-39">35–39 tahun</option>
+              <option value="40-44">40–44 tahun</option>
+              <option value="45-49">45–49 tahun</option>
+              <option value="50-54">50–54 tahun</option>
+              <option value="55-59">55–59 tahun</option>
+              <option value="60-64">60–64 tahun</option>
+              <option value="65-69">65–69 tahun</option>
+              <option value="70-74">70–74 tahun</option>
+              <option value="75-79">75–79 tahun</option>
+              <option value="80 atau lebih">80 tahun atau lebih</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="race">Ras / Etnis</label>
+            <select id="race" name="Race">
+              <option value="Kulit Putih">Kulit Putih</option>
+              <option value="Kulit Hitam">Kulit Hitam</option>
+              <option value="Asia">Asia</option>
+              <option value="Hispanik">Hispanik</option>
+              <option value="Amerika Asli/Alaska">Amerika Asli/Alaska</option>
+              <option value="Lainnya">Lainnya</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="genhealth">Kesehatan Umum</label>
+            <select id="genhealth" name="GenHealth">
+              <option value="Sangat Baik">Sangat Baik</option>
+              <option value="Baik">Baik</option>
+              <option value="Cukup Baik">Cukup Baik</option>
+              <option value="Kurang">Kurang</option>
+              <option value="Buruk">Buruk</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="smoking">Apakah Anda Merokok?</label>
+            <select id="smoking" name="Smoking">
+              <option value="Tidak">Tidak</option>
+              <option value="Ya">Ya</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="alcohol">Konsumsi Alkohol?</label>
+            <select id="alcohol" name="AlcoholDrinking">
+              <option value="Tidak">Tidak</option>
+              <option value="Ya">Ya</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="physact">Aktivitas Fisik Rutin?</label>
+            <select id="physact" name="PhysicalActivity">
+              <option value="Ya">Ya</option>
+              <option value="Tidak">Tidak</option>
+            </select>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Submit -->
+      <div class="btn-wrap">
+        <button type="submit" id="btn-predict">
+          <span class="spinner" id="spinner"></span>
+          <span id="btn-text">🔍 Prediksi Sekarang</span>
+        </button>
+      </div>
+    </form>
+
+    <!-- Result -->
+    <section id="result-section">
+      <div class="result-card" id="result-card">
+        <div class="result-label" id="result-label"></div>
+        <div class="ring-wrap">
+          <svg viewBox="0 0 120 120">
+            <circle class="ring-bg" cx="60" cy="60" r="50" />
+            <circle class="ring-fg" id="ring-fg" cx="60" cy="60" r="50" stroke-dasharray="314"
+              stroke-dashoffset="314" />
+            <text class="ring-pct" id="ring-pct" x="60" y="57" fill="#e2f0ef">0%</text>
+            <text class="ring-sub" x="60" y="73" fill="#8bb8b4">Risiko</text>
+          </svg>
+        </div>
+        <div class="reco-list" id="reco-list"></div>
+      </div>
+    </section>
+
+    <footer>
+      <p>HeartScan AI &copy; 2025 &nbsp;|&nbsp; Powered by K-Nearest Neighbors &nbsp;|&nbsp; Hanya untuk referensi,
+        bukan pengganti diagnosa medis.</p>
+    </footer>
+  </div>
+
+  <script>
+    /* ── Sakura canvas ────────────────────────────────────────────────── */
+    (function () {
+      const canvas = document.getElementById('sakura-canvas');
+      const ctx = canvas.getContext('2d');
+      let W, H, petals = [];
+
+      function resize() {
+        W = canvas.width = window.innerWidth;
+        H = canvas.height = window.innerHeight;
+      }
+      resize();
+      window.addEventListener('resize', resize);
+
+      function drawPetalShape(ctx, size) {
+        const w = size * 0.42;
+        const h = size * 0.52;
+        ctx.beginPath();
+        ctx.moveTo(0, -h);
+        ctx.bezierCurveTo(w * 1.35, -h * 0.32, w * 1.05, h * 0.88, 0, h);
+        ctx.bezierCurveTo(-w * 1.05, h * 0.88, -w * 1.35, -h * 0.32, 0, -h);
+        ctx.closePath();
+      }
+
+      function Petal() {
+        this.reset = function () {
+          this.x = Math.random() * W;
+          this.y = -20;
+          this.size = Math.random() * 8 + 6;
+          this.vy = Math.random() * 0.8 + 0.4;
+          this.vx = Math.random() * 0.6 - 0.3;
+          this.alpha = Math.random() * 0.5 + 0.25;
+          this.sway = Math.random() * Math.PI * 2;
+          this.swaySpeed = Math.random() * 0.018 + 0.006;
+          this.angle = Math.random() * Math.PI * 2;
+          this.spin = (Math.random() - 0.5) * 0.035;
+        };
+        this.reset();
+        this.y = Math.random() * H;
+      }
+
+      for (let i = 0; i < 55; i++) petals.push(new Petal());
+
+      function draw() {
+        ctx.clearRect(0, 0, W, H);
+        petals.forEach(p => {
+          p.sway += p.swaySpeed;
+          p.x += p.vx + Math.sin(p.sway) * 0.4;
+          p.y += p.vy;
+          p.angle += p.spin;
+          if (p.y > H + 20) p.reset();
+
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.angle);
+          ctx.shadowBlur = 10;
+          ctx.shadowColor = `rgba(253,164,175,${p.alpha * 0.85})`;
+          drawPetalShape(ctx, p.size);
+          ctx.fillStyle = `rgba(253,164,175,${p.alpha})`;
+          ctx.fill();
+          ctx.restore();
+        }); 
+        requestAnimationFrame(draw);
+      }
+      draw();
+    })();
+
+    /* ── Sliders ──────────────────────────────────────────────────────── */
+    function initSlider(sliderId, valId) {
+      const s = document.getElementById(sliderId);
+      const v = document.getElementById(valId);
+      function update() {
+        v.textContent = s.value;
+        const pct = ((s.value - s.min) / (s.max - s.min)) * 100;
+        s.style.setProperty('--pct', pct + '%');
+      }
+      s.addEventListener('input', update);
+      update();
+    }
+    initSlider('sleep', 'sleep-val');
+    initSlider('phys-health', 'phys-val');
+    initSlider('ment-health', 'ment-val');
+
+    /* ── BMI calculator ───────────────────────────────────────────────── */
+    function getBmiCategory(bmi) {
+      if (bmi < 18.5) return { label: 'Kurus', cls: 'biru', icon: '' };
+      if (bmi < 25) return { label: 'Normal', cls: 'hijau', icon: ' ✅' };
+      if (bmi < 30) return { label: 'Gemuk', cls: 'kuning', icon: ' ⚠️' };
+      return { label: 'Obesitas', cls: 'merah', icon: ' ❌' };
+    }
+
+    function calculateBmi() {
+      const berat = parseFloat(document.getElementById('berat').value);
+      const tinggi = parseFloat(document.getElementById('tinggi').value);
+      if (!berat || !tinggi || tinggi <= 0) return null;
+      return berat / ((tinggi / 100) ** 2);
+    }
+
+    function updateBmiDisplay() {
+      const el = document.getElementById('bmi-result');
+      const hidden = document.getElementById('bmi-hidden');
+      const bmi = calculateBmi();
+
+      if (bmi === null) {
+        el.textContent = 'Masukkan berat dan tinggi badan untuk melihat BMI.';
+        el.className = 'bmi-result bmi-result--empty';
+        hidden.value = '';
+        return;
+      }
+
+      const rounded = Math.round(bmi * 10) / 10;
+      const cat = getBmiCategory(bmi);
+      el.textContent = `BMI Anda: ${rounded} — ${cat.label}${cat.icon}`;
+      el.className = 'bmi-result ' + cat.cls;
+      hidden.value = rounded;
+    }
+
+    document.getElementById('berat').addEventListener('input', updateBmiDisplay);
+    document.getElementById('tinggi').addEventListener('input', updateBmiDisplay);
+
+    /* ── Animated ring ────────────────────────────────────────────────── */
+    function setRing(pct, isHigh) {
+      const circ = 314;
+      const fg = document.getElementById('ring-fg');
+      const txt = document.getElementById('ring-pct');
+      fg.style.strokeDashoffset = circ - (circ * pct / 100);
+      fg.style.stroke = isHigh ? '#fda4af' : '#2dd4bf';
+      // animate counter
+      let cur = 0;
+      const step = pct / 60;
+      const timer = setInterval(() => {
+        cur = Math.min(cur + step, pct);
+        txt.textContent = cur.toFixed(1) + '%';
+        if (cur >= pct) clearInterval(timer);
+      }, 16);
+    }
+
+    /* ── Form submit ──────────────────────────────────────────────────── */
+    document.getElementById('predict-form').addEventListener('submit', async function (e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-predict');
+      const spinner = document.getElementById('spinner');
+      const btnText = document.getElementById('btn-text');
+
+      // Loading state
+      btn.disabled = true;
+      spinner.style.display = 'inline-block';
+      btnText.textContent = 'Menganalisis...';
+
+      const bmi = calculateBmi();
+      if (bmi === null) {
+        alert('Masukkan berat dan tinggi badan yang valid untuk menghitung BMI.');
+        btn.disabled = false;
+        spinner.style.display = 'none';
+        btnText.textContent = '🔍 Prediksi Sekarang';
+        return;
+      }
+
+      // Collect form data (hanya BMI terhitung, bukan berat/tinggi)
+      const fd = new FormData(this);
+      const payload = {};
+      fd.forEach((val, key) => { payload[key] = val });
+      payload.BMI = Math.round(bmi * 10) / 10;
+      payload.SleepTime = parseFloat(payload.SleepTime) || 7;
+      payload.PhysicalHealth = parseFloat(payload.PhysicalHealth) || 0;
+      payload.MentalHealth = parseFloat(payload.MentalHealth) || 0;
+
+      try {
+        const res = await fetch('/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+
+        const sec = document.getElementById('result-section');
+        const card = document.getElementById('result-card');
+        const lbl = document.getElementById('result-label');
+        const recoList = document.getElementById('reco-list');
+
+        sec.style.display = 'block';
+        sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+        if (data.success) {
+          const isHigh = data.prediction === 1;
+          card.className = 'result-card ' + (isHigh ? 'high' : 'low');
+          lbl.textContent = (isHigh ? '⚠️ ' : '✅ ') + data.label;
+          setRing(data.probability, isHigh);
+          recoList.innerHTML = data.recommendations.map(r => `<div class="reco-item">${r}</div>`).join('');
+        } else {
+          card.className = 'result-card high';
+          lbl.textContent = '❌ Terjadi Kesalahan';
+          recoList.innerHTML = `<div class="reco-item">⚠️ ${data.error || 'Gagal menghubungi server.'}</div>`;
+        }
+      } catch (err) {
+        alert('Koneksi ke server gagal: ' + err.message);
+      } finally {
+        btn.disabled = false;
+        spinner.style.display = 'none';
+        btnText.textContent = '🔍 Prediksi Sekarang';
+      }
+    });
+  </script>
+</body>
+
+</html>
